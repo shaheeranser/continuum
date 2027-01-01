@@ -1129,6 +1129,42 @@ fn feed(mut socket: UnixStream, src: &gst::Element, feed: &Feed) {
     feed.ended.store(true, Ordering::Relaxed);
 }
 
+/// Where a resize grip sits.
+#[derive(Clone, Copy)]
+enum Edge {
+    Left,
+    Right,
+    Bottom,
+    BottomLeft,
+    BottomRight,
+}
+
+impl Edge {
+    fn widget(self) -> gtk::Box {
+        let (h, v, cursor) = match self {
+            Edge::Left => (gtk::Align::Start, gtk::Align::Fill, "ew-resize"),
+            Edge::Right => (gtk::Align::End, gtk::Align::Fill, "ew-resize"),
+            Edge::Bottom => (gtk::Align::Fill, gtk::Align::End, "ns-resize"),
+            Edge::BottomLeft => (gtk::Align::Start, gtk::Align::End, "nesw-resize"),
+            Edge::BottomRight => (gtk::Align::End, gtk::Align::End, "nwse-resize"),
+        };
+        let corner = matches!(self, Edge::BottomLeft | Edge::BottomRight);
+        let size = if corner { GRIP * 3 } else { GRIP };
+        let b = gtk::Box::builder().halign(h).valign(v).build();
+        match self {
+            Edge::Left | Edge::Right => b.set_size_request(GRIP, -1),
+            Edge::Bottom => b.set_size_request(-1, GRIP),
+            _ => b.set_size_request(size, size),
+        }
+        // Edges stop below the bar, so it stays easy to grab.
+        if !corner && matches!(self, Edge::Left | Edge::Right) {
+            b.set_margin_top(48);
+        }
+        b.set_cursor_from_name(Some(cursor));
+        b
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1184,41 +1220,5 @@ mod tests {
             assert!(state_text(s, "Pixel 8").is_some());
         }
         assert!(state_text("started", "Pixel 8").is_none());
-    }
-}
-
-/// Where a resize grip sits.
-#[derive(Clone, Copy)]
-enum Edge {
-    Left,
-    Right,
-    Bottom,
-    BottomLeft,
-    BottomRight,
-}
-
-impl Edge {
-    fn widget(self) -> gtk::Box {
-        let (h, v, cursor) = match self {
-            Edge::Left => (gtk::Align::Start, gtk::Align::Fill, "ew-resize"),
-            Edge::Right => (gtk::Align::End, gtk::Align::Fill, "ew-resize"),
-            Edge::Bottom => (gtk::Align::Fill, gtk::Align::End, "ns-resize"),
-            Edge::BottomLeft => (gtk::Align::Start, gtk::Align::End, "nesw-resize"),
-            Edge::BottomRight => (gtk::Align::End, gtk::Align::End, "nwse-resize"),
-        };
-        let corner = matches!(self, Edge::BottomLeft | Edge::BottomRight);
-        let size = if corner { GRIP * 3 } else { GRIP };
-        let b = gtk::Box::builder().halign(h).valign(v).build();
-        match self {
-            Edge::Left | Edge::Right => b.set_size_request(GRIP, -1),
-            Edge::Bottom => b.set_size_request(-1, GRIP),
-            _ => b.set_size_request(size, size),
-        }
-        // Edges stop below the bar, so it stays easy to grab.
-        if !corner && matches!(self, Edge::Left | Edge::Right) {
-            b.set_margin_top(48);
-        }
-        b.set_cursor_from_name(Some(cursor));
-        b
     }
 }
